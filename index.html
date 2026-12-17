@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII-ize</title>
+  <link rel="icon" href="ASCII-ize.ico" type="image/x-icon">
+  <link rel="shortcut icon" href="ASCII-ize.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="boot">
+
+  <div class="splash" id="splash" aria-label="开屏">
+    <canvas id="splash-canvas"></canvas>
+    <div class="splash-logo" aria-hidden="true">
+      <img id="splash-source"
+        src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221600%22%20height%3D%22360%22%20viewBox%3D%220%200%201600%20360%22%3E%3Ctext%20x%3D%22800%22%20y%3D%22248%22%20font-family%3D%22Arial%20Black%2C%20Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%22210%22%20font-weight%3D%22900%22%20fill%3D%22%23ffffff%22%20text-anchor%3D%22middle%22%3EASCII-IZE%3C%2Ftext%3E%3C%2Fsvg%3E"
+        alt="" />
+    </div>
+    <div class="splash-meta">
+      <span class="splash-brand">ascii-ize</span>
+    </div>
+    <p class="splash-hint">移动光标 · 点击任意处进入</p>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <header>
+      <h1 class="brand">ascii-ize</h1>
+      <div class="header-actions">
+        <button type="button" id="shortcuts-btn" title="快捷键">?</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="view" id="view-root">
+        <div class="empty" id="empty">
+          <p class="empty-title">把图片、GIF 或视频拖到这里</p>
+          <p class="hint">也可以直接粘贴 · 静图、GIF、MP4、WebM</p>
+          <button type="button" class="primary" id="pick">选择文件</button>
+        </div>
+
+        <div class="compare" id="compare">
+          <div class="zoombar">
+            <button type="button" id="zoom-out" aria-label="缩小">−</button>
+            <input id="zoom" type="range" min="1" max="8" step="0.05" value="1" aria-label="预览缩放" title="滚轮缩放，拖动同时移动两栏">
+            <strong id="zoom-val">100%</strong>
+            <button type="button" id="zoom-in" aria-label="放大">+</button>
+            <button type="button" id="zoom-fit">适配</button>
+            <div class="segment compact" id="compare-mode" role="group" aria-label="对比方式">
+              <button type="button" data-compare="side" aria-pressed="true">并排</button>
+              <button type="button" data-compare="slider" aria-pressed="false">滑杆</button>
+              <button type="button" data-compare="overlay" aria-pressed="false">叠加</button>
+            </div>
+            <label class="field inline" id="overlay-field" hidden>
+              <span>原图</span>
+              <input id="overlay-opacity" data-key="overlayOpacity" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="叠加透明度">
+            </label>
+            <span class="history-hint" id="media-hint"></span>
+          </div>
+          <div class="panes" id="panes" data-compare="side">
+            <div class="pane pane-source" id="pane-source">
+              <div class="pane-label">原图</div>
+              <div class="frame" id="source-frame">
+                <div class="checker" id="source-checker"></div>
+                <canvas id="source-view" aria-label="送去转换的画面"></canvas>
+                <div id="pivot-mark" class="pivot-mark" hidden title="旋转中心，拖动或点原图来移动">
+                  <span></span>
+                </div>
+              </div>
+            </div>
+            <div class="pane pane-effect" id="pane-effect">
+              <div class="pane-label">效果</div>
+              <div class="frame" id="stage">
+                <div class="checker stronger" id="effect-checker"></div>
+                <canvas id="slider-source" class="slider-source" hidden></canvas>
+                <canvas id="view" aria-label="转换结果"></canvas>
+                <canvas id="overlay-source" class="overlay-source" hidden></canvas>
+                <div class="compare-slider" id="compare-slider" hidden>
+                  <div class="compare-handle" id="compare-handle"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside id="aside">
+        <details class="acc" open>
+          <summary>尺寸</summary>
+          <div class="acc-body">
+            <div class="field">
+              <div class="field-head">
+                <span>短边格数 <span class="tip" tabindex="0" title="和参考里的土星、银河一样：短边分成这么多格。字宽按 JetBrains Mono 的 M 来量，行高是字号的 1.08 倍，字与字之间用零宽空格隔开。" aria-label="短边格数说明">?</span></span>
+                <input id="cols-num" data-key="cols" type="number" min="24" max="200" step="1" value="100">
+              </div>
+              <input id="cols" data-key="cols" type="range" min="24" max="200" step="1" value="100" aria-label="短边格数">
+            </div>
+          </div>
+        </details>
+
+        <details class="acc" open>
+          <summary>字符</summary>
+          <div class="acc-body">
+            <div class="segment wrap" id="charset-mode" role="group" aria-label="字符集">
+              <button type="button" data-charset="classic" aria-pressed="true">经典</button>
+              <button type="button" data-charset="dense" aria-pressed="false">密级</button>
+              <button type="button" data-charset="custom" aria-pressed="false">自定义</button>
+            </div>
+            <p class="help" id="charset-help">从暗到亮的梯度。空格是最暗的一档。</p>
+            <textarea id="custom-ramp" class="mono" data-key="customRamp" rows="2" spellcheck="false" hidden> .:-=+*#%@</textarea>
+            <p class="help" id="custom-hint" hidden>不要输入中文。汉字和拉丁字符不是同一个宽度，目前对不齐。</p>
+            <div class="field" id="sample-field">
+              <div class="field-head"><span>取样 <span class="tip" tabindex="0" title="平均把格子里的颜色混在一起。中值取中间的颜色，边缘更利落。" aria-label="取样说明">?</span></span></div>
+              <div class="segment" id="sample-mode" role="group" aria-label="取样">
+                <button type="button" data-sample="average" aria-pressed="true">平均</button>
+                <button type="button" data-sample="median" aria-pressed="false">中值</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="acc" open>
+          <summary>颜色</summary>
+          <div class="acc-body">
+            <div class="segment" id="color-mode" role="group" aria-label="颜色模式">
+              <button type="button" data-color="mono" aria-pressed="true">单色</button>
+              <button type="button" data-color="tones" aria-pressed="false">色调</button>
+              <button type="button" data-color="color" aria-pressed="false">原色</button>
+            </div>
+            <p class="help" id="color-help">单色只用两端颜色。色调把这一帧压成十几种颜色，辉光最稳。原色保留采样色。</p>
+            <label class="field" id="dark-field">
+              <span class="field-head"><span>暗色</span></span>
+              <input id="dark" data-key="dark" type="color" value="#04140c">
+            </label>
+            <label class="field" id="light-field">
+              <span class="field-head"><span>亮色</span></span>
+              <input id="light" data-key="light" type="color" value="#7cff6b">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>背景</span></span>
+              <input id="background" data-key="background" type="color" value="#07080c">
+            </label>
+            <label class="field" id="tone-field" hidden>
+              <span class="field-head"><span>色调数量</span><strong id="toneCount-val">12</strong></span>
+              <input id="tone-count" data-key="toneCount" type="range" min="4" max="16" step="1" value="12">
+            </label>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>光效</summary>
+          <div class="acc-body">
+            <label class="field">
+              <span class="field-head"><span>辉光 <span class="tip" tabindex="0" title="把画面缩小后再叠回去，像屏幕自己在发光。这一层铺得更开。" aria-label="辉光说明">?</span></span><strong id="glow-val">45%</strong></span>
+              <input id="glow" data-key="glow" type="range" min="0" max="1" step="0.01" value="0.45">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>贴字光晕</span><strong id="bloom-val">40%</strong></span>
+              <input id="bloom" data-key="bloom" type="range" min="0" max="1" step="0.01" value="0.4">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>暗角</span><strong id="vignette-val">35%</strong></span>
+              <input id="vignette" data-key="vignette" type="range" min="0" max="1" step="0.01" value="0.35">
+            </label>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>动效</summary>
+          <div class="acc-body">
+            <div class="segment wrap" id="motion-mode" role="group" aria-label="画面运动">
+              <button type="button" data-motion="none" aria-pressed="true">静止</button>
+              <button type="button" data-motion="kenburns" aria-pressed="false">推拉</button>
+              <button type="button" data-motion="rotate" aria-pressed="false">旋转</button>
+              <button type="button" data-motion="drift" aria-pressed="false">漂移</button>
+              <button type="button" data-motion="pulse" aria-pressed="false">呼吸</button>
+            </div>
+            <p class="help">运动加在采样之前，左右两边是同一帧。旋转每圈转满一周，绕原图上的十字转，十字留在原地。</p>
+            <div id="pivot-fields" hidden>
+              <label class="field">
+                <span class="field-head"><span>中心横 <span class="tip" tabindex="0" title="旋转中心在原图上的横向位置。也可以直接在原图上拖动十字。" aria-label="中心横说明">?</span></span><strong id="pivotX-val">50%</strong></span>
+                <input id="pivot-x" data-key="pivotX" type="range" min="0" max="1" step="0.01" value="0.5">
+              </label>
+              <label class="field">
+                <span class="field-head"><span>中心纵 <span class="tip" tabindex="0" title="旋转中心在原图上的纵向位置。" aria-label="中心纵说明">?</span></span><strong id="pivotY-val">50%</strong></span>
+                <input id="pivot-y" data-key="pivotY" type="range" min="0" max="1" step="0.01" value="0.5">
+              </label>
+            </div>
+            <div id="motion-fields">
+              <label class="field">
+                <span class="field-head"><span>幅度</span><strong id="motionAmount-val">35%</strong></span>
+                <input id="motion-amount" data-key="motionAmount" type="range" min="0" max="1" step="0.01" value="0.35">
+              </label>
+              <label class="field">
+                <span class="field-head"><span>循环秒数</span><strong id="loopSeconds-val">8.0</strong></span>
+                <input id="loop-seconds" data-key="loopSeconds" type="range" min="2" max="30" step="0.5" value="8">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>画面</summary>
+          <div class="acc-body">
+            <div class="field-head">
+              <span>调整</span>
+              <button type="button" class="text-btn" id="reset-adjust">恢复默认</button>
+            </div>
+            <label class="field">
+              <span class="field-head"><span>亮度</span><strong id="brightness-val">0.00</strong></span>
+              <input id="brightness" data-key="brightness" type="range" min="-0.4" max="0.4" step="0.01" value="0">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>对比度</span><strong id="contrast-val">1.15</strong></span>
+              <input id="contrast" data-key="contrast" type="range" min="0.4" max="2.2" step="0.01" value="1.15">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>伽马</span><strong id="gamma-val">1.00</strong></span>
+              <input id="gamma" data-key="gamma" type="range" min="0.4" max="2.5" step="0.01" value="1">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>边缘 <span class="tip" tabindex="0" title="把轮廓加进亮度，再去选字符。开一点，线不容易被抹平。" aria-label="边缘说明">?</span></span><strong id="edge-val">15%</strong></span>
+              <input id="edge" data-key="edge" type="range" min="0" max="1" step="0.01" value="0.15">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>透明阈值</span><strong id="alphaThreshold-val">10%</strong></span>
+              <input id="alpha" data-key="alphaThreshold" type="range" min="0" max="1" step="0.01" value="0.1">
+            </label>
+            <label class="check">
+              <input id="blank-white-on" data-key="blankWhiteOn" type="checkbox">
+              <span>近白留空</span>
+              <span class="tip" tabindex="0" title="没有透明底时，把接近纯白的格子留成空格。可以单独开，不带动近黑。" aria-label="近白留空说明">?</span>
+            </label>
+            <label class="field" id="blank-white-field" hidden>
+              <span class="field-head"><span>近白限度 <span class="tip" tabindex="0" title="按原图采样亮度算，不受对比度、伽马和边缘影响。拉到 100% 只去掉纯白。" aria-label="近白说明">?</span></span><strong id="blankWhite-val">92%</strong></span>
+              <input id="blank-white" data-key="blankWhite" type="range" min="0.5" max="1" step="0.01" value="0.92">
+            </label>
+            <label class="check">
+              <input id="blank-black-on" data-key="blankBlackOn" type="checkbox">
+              <span>近黑留空</span>
+              <span class="tip" tabindex="0" title="没有透明底时，把接近纯黑的格子留成空格。可以单独开，不带动近白。" aria-label="近黑留空说明">?</span>
+            </label>
+            <label class="field" id="blank-black-field" hidden>
+              <span class="field-head"><span>近黑限度 <span class="tip" tabindex="0" title="按原图采样亮度算，不受对比度、伽马和边缘影响。拉到 0% 只去掉纯黑。" aria-label="近黑说明">?</span></span><strong id="blankBlack-val">8%</strong></span>
+              <input id="blank-black" data-key="blankBlack" type="range" min="0" max="0.5" step="0.01" value="0.08">
+            </label>
+            <div class="field">
+              <div class="field-head"><span>抖动</span></div>
+              <div class="segment" id="dither-mode" role="group" aria-label="抖动">
+                <button type="button" data-dither="none" aria-pressed="true">关闭</button>
+                <button type="button" data-dither="bayer" aria-pressed="false">Bayer</button>
+                <button type="button" data-dither="floyd" aria-pressed="false">Floyd</button>
+              </div>
+            </div>
+            <label class="field">
+              <span class="field-head"><span>抖动强度</span><strong id="ditherStrength-val">65%</strong></span>
+              <input id="dither-strength" data-key="ditherStrength" type="range" min="0" max="1" step="0.01" value="0.65">
+            </label>
+            <label class="check">
+              <input id="invert" data-key="invert" type="checkbox">
+              <span>反相</span>
+            </label>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>播放</summary>
+          <div class="acc-body">
+            <div class="row-btns">
+              <button type="button" id="play-toggle">暂停</button>
+            </div>
+            <label class="field">
+              <span class="field-head"><span>速度</span><strong id="speed-val">1.00×</strong></span>
+              <input id="speed" data-key="speed" type="range" min="0.25" max="2" step="0.05" value="1">
+            </label>
+            <p class="play-readout" id="play-readout">还没有画面</p>
+            <p class="help">系统要求减少动态效果时，播放和运动会停在当前相位。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>预设</summary>
+          <div class="acc-body">
+            <div class="row-btns">
+              <button type="button" id="preset-export">导出 JSON</button>
+              <button type="button" id="preset-import">导入 JSON</button>
+              <button type="button" id="preset-reset">恢复全部</button>
+            </div>
+            <input id="preset-file" type="file" accept="application/json,.json" hidden>
+          </div>
+        </details>
+      </aside>
+    </main>
+
+    <footer>
+      <p id="status" aria-live="polite">还没有文件。</p>
+      <div class="footer-actions">
+        <button type="button" id="replace">选择文件</button>
+        <button type="button" id="download-png" disabled>下载 PNG</button>
+        <button type="button" id="download-txt" disabled>下载 TXT</button>
+        <button type="button" id="download-html" disabled>下载 HTML</button>
+        <button type="button" id="record" disabled>录制 WebM</button>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="shortcuts-dialog">
+    <form method="dialog" class="shortcuts">
+      <h2>快捷键</h2>
+      <ul>
+        <li><kbd>空格</kbd> 暂停或继续</li>
+        <li>滚轮 缩放预览</li>
+        <li>拖动 放大后平移两栏</li>
+        <li><kbd>?</kbd> 打开本表</li>
+      </ul>
+      <button type="submit" class="primary">关闭</button>
+    </form>
+  </dialog>
+
+  <div class="drop-overlay" aria-hidden="true">松开以放入</div>
+  <input id="file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.gif,.mp4,.webm,.mov" hidden>
+
+  <script src="core.js"></script>
+  <script src="motion.js"></script>
+  <script src="media.js"></script>
+  <script src="render.js"></script>
+  <script src="splash.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
