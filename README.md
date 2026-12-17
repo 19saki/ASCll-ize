@@ -1,7 +1,11 @@
+
+
+
+
 # ascii-ize
 
 把图片、GIF 或视频变成字符画。计算在浏览器里完成，不需要后端。
-
+https://github.com/user-attachments/assets/b27b56b5-40b8-4f8b-9855-6c988b457f14
 直接打开 `index.html`。字体来自和 pixelize 相同的在线字体；离线时会退回系统等宽字体。
 
 ## 文件
